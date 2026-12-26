@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weimaraner-Gruppe – Karte &amp; Geburtstagsliste</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #182028;
+      --panel-2: #1f2a35;
+      --border: #2c3a47;
+      --text: #e8edf2;
+      --muted: #9aa8b6;
+      --accent: #e09f3e;
+      --accent-soft: rgba(224, 159, 62, 0.16);
+      --blue: #58a6ff;
+      --pink: #f472b6;
+      --green: #3fb950;
+      --danger: #f85149;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    body {
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    /* Top Birthday Banner */
+    .top-banner {
+      background: linear-gradient(90deg, #1b242e 0%, #242f3b 60%, #2c261d 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      z-index: 1000;
+    }
+    .brand-block {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .brand-badge {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--accent-soft); border: 1px solid var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .brand-title {
+      font-weight: 700; font-size: 15px; letter-spacing: 0.2px;
+    }
+    .brand-sub {
+      font-size: 11px; color: var(--muted);
+    }
+
+    .bday-highlight {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(224, 159, 62, 0.45);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+    .bday-highlight strong { color: #ffd180; }
+    .bday-highlight a {
+      color: #ffd180; text-decoration: none; font-weight: 600;
+    }
+    .bday-highlight a:hover { text-decoration: underline; }
+
+    .nav-tabs {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .tab-btn {
+      background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 12px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: 0.15s;
+    }
+    .tab-btn:hover { border-color: var(--accent); }
+    .tab-btn.active {
+      background: var(--accent); color: #111; border-color: var(--accent);
+    }
+
+    /* Main Layout */
+    .main-wrap {
+      flex: 1; display: flex; min-height: 0; position: relative;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 330px; max-width: 88vw;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow-y: auto; padding: 14px; gap: 14px;
+      z-index: 900;
+      transition: transform 0.2s ease;
+    }
+    .sidebar.collapsed {
+      display: none;
+    }
+    .section-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .section-title {
+      font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.6px; color: var(--accent);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    label {
+      font-size: 12px; color: var(--muted); display: block; margin-bottom: 3px;
+    }
+    input[type="text"], select {
+      width: 100%; padding: 8px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 13px;
+    }
+    .grid-2 {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .btn {
+      padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600;
+      cursor: pointer; text-align: center; transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); color: #ffd180; }
+    .btn-primary {
+      background: var(--accent); color: #111; border-color: var(--accent);
+    }
+    .btn-primary:hover { filter: brightness(1.08); color: #111; }
+    .status-line {
+      font-size: 12px; color: var(--muted); line-height: 1.4;
+    }
+    .status-ok { color: var(--green); }
+    .status-warn { color: var(--accent); }
+    .status-err { color: var(--danger); }
+
+    /* Views */
+    .content-area {
+      flex: 1; position: relative; min-width: 0; display: flex; flex-direction: column;
+    }
+    #mapView {
+      flex: 1; width: 100%; height: 100%; position: relative;
+    }
+    #map {
+      width: 100%; height: 100%;
+    }
+    .sidebar-toggle-fab {
+      position: absolute; top: 12px; left: 12px; z-index: 800;
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 11px; font-size: 12px; font-weight: 600;
+      cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+    }
+    .sidebar-toggle-fab:hover { border-color: var(--accent); }
+
+    /* Birthday Table View */
+    #birthdayView {
+      display: none; flex: 1; overflow-y: auto; padding: 20px;
+      background: var(--bg);
+    }
+    .bday-container {
+      max-width: 960px; margin: 0 auto;
+    }
+    .bday-container h2 {
+      margin: 0 0 6px 0; font-size: 20px; color: var(--text);
+    }
+    .bday-container p {
+      margin: 0 0 16px 0; font-size: 13px; color: var(--muted);
+    }
+    table {
+      width: 100%; border-collapse: collapse;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden;
+    }
+    th, td {
+      padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    th {
+      background: var(--panel-2); color: var(--accent);
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.03); }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600;
+      background: var(--accent-soft); color: #ffd180;
+    }
+    .insta-link {
+      color: var(--blue); text-decoration: none; font-weight: 600;
+    }
+    .insta-link:hover { text-decoration: underline; }
+
+    /* Leaflet Popup Styling */
+    .leaflet-popup-content-wrapper {
+      background: #182028; color: #e8edf2;
+      border: 1px solid #2c3a47; border-radius: 10px;
+    }
+    .leaflet-popup-tip { background: #182028; }
+    .popup-box { min-width: 220px; max-width: 290px; font-size: 13px; line-height: 1.45; }
+    .popup-head {
+      border-bottom: 1px solid #2c3a47; padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .popup-title { font-size: 15px; font-weight: 700; color: #ffd180; }
+    .popup-sub { font-size: 12px; color: #9aa8b6; }
+    .dog-card {
+      background: #1f2a35; border: 1px solid #2c3a47;
+      border-radius: 8px; padding: 8px; margin-bottom: 8px;
+    }
+    .dog-card:last-child { margin-bottom: 0; }
+    .dog-name { font-weight: 700; font-size: 14px; color: #fff; }
+    .dog-meta { font-size: 12px; color: #c7d1db; margin-top: 3px; }
+    .popup-foot {
+      margin-top: 8px; padding-top: 6px; border-top: 1px solid #2c3a47;
+      font-size: 12px; color: #c7d1db;
+    }
+    .popup-foot a { color: var(--blue); text-decoration: none; font-weight: 600; }
+
+    /* Dezenter versteckter Sync-Button links unten */
+    .stealth-sync-btn {
+      position: fixed;
+      bottom: 8px;
+      left: 8px;
+      z-index: 1200;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: rgba(154, 168, 182, 0.22);
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.2s, background 0.2s;
+    }
+    .stealth-sync-btn:hover {
+      color: rgba(224, 159, 62, 0.85);
+      background: rgba(24, 32, 40, 0.75);
+    }
+    .stealth-toast {
+      position: fixed;
+      bottom: 38px;
+      left: 10px;
+      z-index: 1200;
+      background: rgba(24, 32, 40, 0.94);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      display: none;
+      max-width: 300px;
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: absolute; top: 0; bottom: 0; left: 0;
+        box-shadow: 4px 0 20px rgba(0,0,0,0.6);
+      }
+      .top-banner { padding: 8px 12px; }
+      .bday-highlight { font-size: 12px; padding: 5px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header + Next Birthday Banner -->
+  <header class="top-banner">
+    <div class="brand-block">
+      <div class="brand-badge">🐾</div>
+      <div>
+        <div class="brand-title">Weimaraner-Gruppe</div>
+        <div class="brand-sub" id="countSummary">Lade Daten …</div>
+      </div>
+    </div>
+
+    <div class="bday-highlight" id="nextBirthdayBanner">
+      🎂 Nächster Geburtstag wird geladen …
+    </div>
+
+    <div class="nav-tabs">
+      <button class="tab-btn active" id="tabMapBtn" onclick="switchView('map')">🗺️ Karte</button>
+      <button class="tab-btn" id="tabBdayBtn" onclick="switchView('birthdays')">🎂 Geburtstagsliste</button>
+    </div>
+  </header>
+
+  <div class="main-wrap">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="section-card">
+        <div class="section-title">
+          <span>Filter &amp; Suche</span>
+          <button class="btn" style="padding:3px 7px;font-size:11px;" onclick="resetFilters()">Zurücksetzen</button>
+        </div>
+        <div>
+          <label for="searchInput">Freitext (Hund, Zwinger, Halter, Ort, @Insta)</label>
+          <input type="text" id="searchInput" placeholder="z. B. Ragnar, Wallau, Wolfenstein …" oninput="renderAll()" />
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="filterGender">Geschlecht</label>
+            <select id="filterGender" onchange="renderAll()">
+              <option value="">Alle</option>
+              <option value="Rüde">Rüde</option>
+              <option value="Hündin">Hündin</option>
+            </select>
+          </div>
+          <div>
+            <label for="filterNeutered">Kastriert</label>
+            <select id="filterNeutered" onchange="renderAll()">
+              <option value="">Alle</option>
+              <option value="ja">ja</option>
+              <option value="nein">nein</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="filterCompat">Verträglichkeit</label>
+          <select id="filterCompat" onchange="renderAll()">
+            <option value="">Alle</option>
+            <option value="Rüden">Rüden</option>
+            <option value="Hündinnen">Hündinnen</option>
+            <option value="Beides">Beides</option>
+            <option value="Unbekannt">Unbekannt</option>
+          </select>
+        </div>
+      </div>
+
+
+    </aside>
+
+    <!-- Main Content -->
+    <main class="content-area">
+      <div id="mapView">
+        <button class="sidebar-toggle-fab" onclick="toggleSidebar()">☰ Filter</button>
+        <div id="map"></div>
+      </div>
+
+      <div id="birthdayView">
+        <div class="bday-container">
+          <h2>🎂 Geburtstagsliste der Weimaraner-Gruppe</h2>
+          <p>Automatisch sortiert nach dem zeitlich nächsten Geburtstag.</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Hund</th>
+                <th>Geburtsdatum</th>
+                <th>Nächster Geburtstag</th>
+                <th>Nächstes Alter</th>
+                <th>Halter</th>
+                <th>Instagram</th>
+              </tr>
+            </thead>
+            <tbody id="birthdayTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Dezenter Admin-Button links unten (Klick: Live-Sync, Rechtsklick: versteckter CSV-Import) -->
+  <button class="stealth-sync-btn" id="stealthSyncBtn" title="Live-Daten neu laden" onclick="loadFromWebApp(true)" oncontextmenu="event.preventDefault(); document.getElementById('csvFileInput').click();">↻</button>
+  <input type="file" id="csvFileInput" accept=".csv,.txt" style="display:none;" onchange="handleCsvUpload(event)" />
+  <div class="stealth-toast" id="stealthToast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // === KONFIGURATION ===
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxMIiGToU46tEg-cQh0YpoHNV3Ke-4rIGi8HWDWvFuFRiZaBJrseyio-SGci-RAFcpp/exec";
+    const STORAGE_DATA_KEY = "weimaraner_gruppe_data_v4";
+    const STORAGE_GEO_KEY  = "weimaraner_gruppe_geocache_v2";
+
+    const SAMPLE_DATA = [
+      {
+        Haushalt_ID: "H-001", Hundename: "Ragnar", Zwinger_Zuchtstaette: "vom Wolfenstein",
+        Geschlecht: "Rüde", Kastriert: "nein", Vertraeglichkeit: "Hündinnen",
+        Geburtsdatum: "23.05.2021", Halter_Vorname: "Ben",
+        Ort_PLZ: "65719 Hofheim-Wallau", Telefon_Optional: "", Instagram_Handle: "ragnar.vom.wolfenstein",
+        Notiz: "Schwimmt gerne in Bächen", Lat: "50.0686", Lon: "8.4044"
+      }
+    ];
+
+    let allDogs = [];
+    let geoCache = loadGeoCache();
+    let map, markersLayer;
+
+    // === INITIALISIERUNG ===
+    window.addEventListener("DOMContentLoaded", () => {
+      initMap();
+      if (window.innerWidth <= 768) {
+        document.getElementById("sidebar").classList.add("collapsed");
+      }
+      loadFromWebApp(false);
+    });
+
+    function initMap() {
+      map = L.map("map", { zoomControl: false }).setView([50.1, 8.4], 9);
+      L.control.zoom({ position: "topright" }).addTo(map);
+      const street = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri"
+      });
+      const topo = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri"
+      });
+      const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri"
+      });
+      street.addTo(map);
+      L.control.layers({ "Straße (Standard)": street, "Topografie": topo, "Satellit": sat }, null, { position: "bottomright" }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("collapsed");
+      setTimeout(() => map.invalidateSize(), 220);
+    }
+
+    function switchView(view) {
+      const mapEl = document.getElementById("mapView");
+      const bdayEl = document.getElementById("birthdayView");
+      document.getElementById("tabMapBtn").classList.toggle("active", view === "map");
+      document.getElementById("tabBdayBtn").classList.toggle("active", view === "birthdays");
+      if (view === "map") {
+        mapEl.style.display = "block";
+        bdayEl.style.display = "none";
+        setTimeout(() => map.invalidateSize(), 100);
+      } else {
+        mapEl.style.display = "none";
+        bdayEl.style.display = "block";
+      }
+    }
+
+    let toastTimer = null;
+    function setStatus(msg, cls = "", showToast = false) {
+      const btn = document.getElementById("stealthSyncBtn");
+      if (btn) btn.title = msg;
+      if (!showToast) return;
+      const toast = document.getElementById("stealthToast");
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.style.display = "none"; }, 4500);
+    }
+
+    // === LIVE-ABRUF VON GOOGLE APPS SCRIPT (FETCH + JSONP-FALLBACK FÜR FILE://) ===
+    function loadViaJsonp(url) {
+      return new Promise((resolve, reject) => {
+        const cbName = "weimiCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error("JSONP-Timeout"));
+        }, 15000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+        script.onerror = () => {
+          cleanup();
+          reject(new Error("JSONP fehlgeschlagen"));
+        };
+        script.src = url + (url.includes("?") ? "&" : "?") + "callback=" + cbName + "&t=" + Date.now();
+        document.head.appendChild(script);
+      });
+    }
+
+    async function loadFromWebApp(manual) {
+      setStatus("Lade aktuelle Daten …", "status-warn", manual);
+      try {
+        let json;
+        try {
+          const urlWithTs = WEB_APP_URL + (WEB_APP_URL.includes("?") ? "&" : "?") + "t=" + Date.now();
+          const res = await fetch(urlWithTs, { method: "GET", redirect: "follow" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          json = await res.json();
+        } catch (fetchErr) {
+          console.warn("Fetch fehlgeschlagen, versuche JSONP-Fallback:", fetchErr);
+          json = await loadViaJsonp(WEB_APP_URL);
+        }
+
+        if (!Array.isArray(json)) throw new Error("Unerwartetes Datenformat");
+        allDogs = json.map(normalizeRow).filter(d => d.Hundename);
+        localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(allDogs));
+        setStatus(`✅ ${allDogs.length} Hund(e) live geladen.`, "status-ok", manual);
+        await geocodeMissingAndRender();
+      } catch (err) {
+        console.warn("Web-App-Abruf fehlgeschlagen:", err);
+        const cached = localStorage.getItem(STORAGE_DATA_KEY);
+        if (cached) {
+          allDogs = JSON.parse(cached);
+          setStatus(`⚠️ Live-Abruf fehlgeschlagen – gespeicherter Stand aktiv (${allDogs.length}).`, "status-warn", manual);
+        } else {
+          allDogs = SAMPLE_DATA.map(normalizeRow);
+          setStatus("⚠️ Live-Abruf fehlgeschlagen (Apps Script Version/Zugriff prüfen).", "status-err", manual);
+        }
+        await geocodeMissingAndRender();
+      }
+    }
+
+    function normalizeRow(raw) {
+      const get = (k) => {
+        if (raw[k] !== undefined && raw[k] !== null) return String(raw[k]).trim();
+        const found = Object.keys(raw).find(key => key.trim().toLowerCase() === k.toLowerCase());
+        return found && raw[found] !== null && raw[found] !== undefined ? String(raw[found]).trim() : "";
+      };
+      return {
+        Haushalt_ID: get("Haushalt_ID") || "H-000",
+        Hundename: get("Hundename"),
+        Zwinger_Zuchtstaette: get("Zwinger_Zuchtstaette"),
+        Geschlecht: get("Geschlecht"),
+        Kastriert: get("Kastriert"),
+        Vertraeglichkeit: get("Vertraeglichkeit"),
+        Geburtsdatum: formatDateInput(get("Geburtsdatum")),
+        Halter_Vorname: get("Halter_Vorname"),
+        Ort_PLZ: get("Ort_PLZ"),
+        Telefon_Optional: get("Telefon_Optional"),
+        Instagram_Handle: cleanInsta(get("Instagram_Handle")),
+        Notiz: get("Notiz"),
+        Lat: get("Lat").replace(",", "."),
+        Lon: get("Lon").replace(",", ".")
+      };
+    }
+
+    function cleanInsta(val) {
+      if (!val) return "";
+      return val.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/\/.*$/, "").trim();
+    }
+
+    function formatDateInput(val) {
+      if (!val) return "";
+      // ISO Date string from Google Sheets JSON (e.g. 2021-05-22T22:00:00.000Z or 2021-05-23)
+      if (/^\d{4}-\d{2}-\d{2}/.test(val)) {
+        const d = new Date(val);
+        if (!isNaN(d.getTime())) {
+          const dd = String(d.getDate()).padStart(2, "0");
+          const mm = String(d.getMonth() + 1).padStart(2, "0");
+          const yyyy = d.getFullYear();
+          return `${dd}.${mm}.${yyyy}`;
+        }
+      }
+      return val;
+    }
+
+    function parseGermanDate(str) {
+      if (!str) return null;
+      const m = str.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+      if (m) return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+      const iso = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (iso) return new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10));
+      return null;
+    }
+
+    function calcAge(birthDate) {
+      if (!birthDate) return null;
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+      return Math.max(0, age);
+    }
+
+    function getNextBirthdayInfo(birthDate) {
+      if (!birthDate) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      let next = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+      if (next < today) {
+        next = new Date(today.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
+      }
+      const nextAge = next.getFullYear() - birthDate.getFullYear();
+      const diffDays = Math.round((next - today) / (1000 * 60 * 60 * 24));
+      const dd = String(next.getDate()).padStart(2, "0");
+      const mm = String(next.getMonth() + 1).padStart(2, "0");
+      return {
+        dateObj: next,
+        dateStr: `${dd}.${mm}.${next.getFullYear()}`,
+        nextAge,
+        diffDays
+      };
+    }
+
+    // === GEOCODING (NOMINATIM + CACHE) ===
+    function loadGeoCache() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_GEO_KEY) || "{}"); }
+      catch { return {}; }
+    }
+    function saveGeoCache() {
+      localStorage.setItem(STORAGE_GEO_KEY, JSON.stringify(geoCache));
+    }
+
+    async function geocodeMissingAndRender() {
+      renderAll();
+      const uniquePlaces = [...new Set(
+        allDogs
+          .filter(d => (!d.Lat || !d.Lon) && d.Ort_PLZ)
+          .map(d => d.Ort_PLZ)
+      )];
+
+      let updated = false;
+      for (const place of uniquePlaces) {
+        if (geoCache[place]) {
+          applyCoords(place, geoCache[place].lat, geoCache[place].lon);
+          updated = true;
+          continue;
+        }
+        setStatus(`Löse Ort auf: ${place} …`, "status-warn");
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=de,at,ch&q=${encodeURIComponent(place)}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (data && data.length > 0) {
+            const lat = parseFloat(data[0].lat).toFixed(5);
+            const lon = parseFloat(data[0].lon).toFixed(5);
+            geoCache[place] = { lat, lon };
+            saveGeoCache();
+            applyCoords(place, lat, lon);
+            updated = true;
+          }
+          await new Promise(r => setTimeout(r, 900));
+        } catch (e) {
+          console.warn("Geocoding-Fehler für", place, e);
+        }
+      }
+      if (updated) {
+        localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(allDogs));
+        renderAll();
+        setStatus(`✅ ${allDogs.length} Hund(e) geladen & verortet.`, "status-ok");
+      }
+    }
+
+    function applyCoords(place, lat, lon) {
+      allDogs.forEach(d => {
+        if (d.Ort_PLZ === place && (!d.Lat || !d.Lon)) {
+          d.Lat = String(lat);
+          d.Lon = String(lon);
+        }
+      });
+    }
+
+    // === FILTER & RENDERING ===
+    function resetFilters() {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("filterGender").value = "";
+      document.getElementById("filterNeutered").value = "";
+      document.getElementById("filterCompat").value = "";
+      renderAll();
+    }
+
+    function getFilteredDogs() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const gender = document.getElementById("filterGender").value;
+      const neutered = document.getElementById("filterNeutered").value;
+      const compat = document.getElementById("filterCompat").value;
+
+      return allDogs.filter(d => {
+        if (gender && d.Geschlecht.toLowerCase() !== gender.toLowerCase()) return false;
+        if (neutered && d.Kastriert.toLowerCase() !== neutered.toLowerCase()) return false;
+        if (compat) {
+          const v = d.Vertraeglichkeit.toLowerCase();
+          if (compat === "Rüden" && v !== "rüden" && v !== "beides") return false;
+          if (compat === "Hündinnen" && v !== "hündinnen" && v !== "beides") return false;
+          if (compat === "Beides" && v !== "beides") return false;
+          if (compat === "Unbekannt" && v !== "unbekannt") return false;
+        }
+        if (q) {
+          const hay = [
+            d.Haushalt_ID, d.Hundename, d.Zwinger_Zuchtstaette,
+            d.Halter_Vorname, d.Ort_PLZ,
+            d.Instagram_Handle, d.Notiz
+          ].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAll() {
+      const filtered = getFilteredDogs();
+      const households = groupByHousehold(filtered);
+      document.getElementById("countSummary").textContent =
+        `${filtered.length} Hund(e) in ${households.length} Haushalt(en)`;
+
+      renderBirthdayBanner(allDogs);
+      renderBirthdayTable(filtered);
+      renderMapMarkers(households);
+    }
+
+    function groupByHousehold(dogs) {
+      const mapObj = new Map();
+      dogs.forEach(d => {
+        const key = (d.Haushalt_ID && d.Haushalt_ID !== "H-000")
+          ? d.Haushalt_ID
+          : `${d.Halter_Vorname}|${d.Ort_PLZ}`;
+        if (!mapObj.has(key)) mapObj.set(key, []);
+        mapObj.get(key).push(d);
+      });
+      return Array.from(mapObj.values());
+    }
+
+    function renderBirthdayBanner(dogs) {
+      const el = document.getElementById("nextBirthdayBanner");
+      const items = dogs
+        .map(d => ({ dog: d, info: getNextBirthdayInfo(parseGermanDate(d.Geburtsdatum)) }))
+        .filter(x => x.info !== null)
+        .sort((a, b) => a.info.diffDays - b.info.diffDays);
+
+      if (items.length === 0) {
+        el.innerHTML = "🎂 Noch keine Geburtstage eingetragen";
+        return;
+      }
+      const next = items[0];
+      const d = next.dog;
+      const instaHtml = d.Instagram_Handle
+        ? ` · <a href="https://instagram.com/${encodeURIComponent(d.Instagram_Handle)}" target="_blank" rel="noopener">@${escapeHtml(d.Instagram_Handle)}</a>`
+        : "";
+      const whenText = next.info.diffDays === 0 ? "HEUTE!" : `am ${next.info.dateStr}`;
+      el.innerHTML = `🎂 Nächster Geburtstag: <strong>${escapeHtml(d.Hundename)}</strong> (${whenText}, wird ${next.info.nextAge}) · Halter: ${escapeHtml(d.Halter_Vorname || "–")}${instaHtml}`;
+    }
+
+    function renderBirthdayTable(dogs) {
+      const tbody = document.getElementById("birthdayTableBody");
+      const items = dogs
+        .map(d => ({ dog: d, info: getNextBirthdayInfo(parseGermanDate(d.Geburtsdatum)) }))
+        .filter(x => x.info !== null)
+        .sort((a, b) => a.info.diffDays - b.info.diffDays);
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);text-align:center;">Keine Geburtstagsdaten vorhanden.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map(({ dog, info }) => {
+        const insta = dog.Instagram_Handle
+          ? `<a class="insta-link" href="https://instagram.com/${encodeURIComponent(dog.Instagram_Handle)}" target="_blank" rel="noopener">@${escapeHtml(dog.Instagram_Handle)}</a>`
+          : "–";
+        const halter = dog.Halter_Vorname || "–";
+        return `
+          <tr>
+            <td><strong>${escapeHtml(dog.Hundename)}</strong>${dog.Zwinger_Zuchtstaette ? `<br><span style="font-size:11px;color:var(--muted);">${escapeHtml(dog.Zwinger_Zuchtstaette)}</span>` : ""}</td>
+            <td>${escapeHtml(dog.Geburtsdatum)}</td>
+            <td>${info.diffDays === 0 ? '<span class="pill">Heute!</span>' : escapeHtml(info.dateStr)}</td>
+            <td><span class="pill">wird ${info.nextAge}</span></td>
+            <td>${escapeHtml(halter)}</td>
+            <td>${insta}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderMapMarkers(households) {
+      markersLayer.clearLayers();
+      const bounds = [];
+      const coordUsage = {};
+
+      households.forEach(group => {
+        const firstWithCoords = group.find(d => d.Lat && d.Lon && !isNaN(parseFloat(d.Lat)) && !isNaN(parseFloat(d.Lon)));
+        if (!firstWithCoords) return;
+
+        let lat = parseFloat(firstWithCoords.Lat);
+        let lon = parseFloat(firstWithCoords.Lon);
+
+        // Leichter Versatz bei identischen Koordinaten
+        const cKey = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+        const count = coordUsage[cKey] || 0;
+        coordUsage[cKey] = count + 1;
+        if (count > 0) {
+          const angle = count * 1.2;
+          lat += Math.cos(angle) * 0.0025;
+          lon += Math.sin(angle) * 0.0035;
+        }
+
+        const label = group.length > 1 ? `🐾 ${group.length}` : "🐾";
+        const icon = L.divIcon({
+          className: "",
+          html: `<div style="background:#e09f3e;color:#111;font-weight:700;font-size:12px;padding:4px 8px;border-radius:999px;border:2px solid #182028;box-shadow:0 2px 8px rgba(0,0,0,0.45);white-space:nowrap;">${label}</div>`,
+          iconSize: [40, 26],
+          iconAnchor: [20, 13]
+        });
+
+        const marker = L.marker([lat, lon], { icon }).addTo(markersLayer);
+        marker.bindPopup(buildHouseholdPopup(group));
+        bounds.push([lat, lon]);
+      });
+
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [45, 45], maxZoom: 12 });
+      }
+    }
+
+    function buildHouseholdPopup(group) {
+      const ref = group[0];
+      const halter = ref.Halter_Vorname || "Unbekannt";
+      const dogsHtml = group.map(d => {
+        const bd = parseGermanDate(d.Geburtsdatum);
+        const age = calcAge(bd);
+        const ageTxt = age !== null ? `${age} J. (${escapeHtml(d.Geburtsdatum)})` : (escapeHtml(d.Geburtsdatum) || "–");
+        return `
+          <div class="dog-card">
+            <div class="dog-name">${escapeHtml(d.Hundename)}${d.Zwinger_Zuchtstaette ? ` <span style="font-weight:400;color:#9aa8b6;">${escapeHtml(d.Zwinger_Zuchtstaette)}</span>` : ""}</div>
+            <div class="dog-meta">
+              ${escapeHtml(d.Geschlecht || "–")} · Kastriert: ${escapeHtml(d.Kastriert || "–")}<br>
+              Verträglich: ${escapeHtml(d.Vertraeglichkeit || "–")}<br>
+              Alter: ${ageTxt}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const insta = ref.Instagram_Handle
+        ? `<div>📷 <a href="https://instagram.com/${encodeURIComponent(ref.Instagram_Handle)}" target="_blank" rel="noopener">@${escapeHtml(ref.Instagram_Handle)}</a></div>`
+        : "";
+      const tel = ref.Telefon_Optional
+        ? `<div>📞 <a href="tel:${escapeHtml(ref.Telefon_Optional)}">${escapeHtml(ref.Telefon_Optional)}</a></div>`
+        : "";
+      const notiz = ref.Notiz
+        ? `<div style="margin-top:4px;color:#9aa8b6;">💬 ${escapeHtml(ref.Notiz)}</div>`
+        : "";
+
+      return `
+        <div class="popup-box">
+          <div class="popup-head">
+            <div class="popup-title">${escapeHtml(halter)}</div>
+            <div class="popup-sub">📍 ${escapeHtml(ref.Ort_PLZ || "–")} · ${escapeHtml(ref.Haushalt_ID)}</div>
+          </div>
+          ${dogsHtml}
+          <div class="popup-foot">
+            ${insta}${tel}${notiz}
+          </div>
+        </div>
+      `;
+    }
+
+    // === CSV IMPORT & EXPORT (BACKUP) ===
+    function handleCsvUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const text = e.target.result;
+        const parsed = parseCsv(text);
+        if (parsed.length === 0) {
+          setStatus("Keine gültigen Zeilen in der CSV gefunden.", "status-err");
+          return;
+        }
+        allDogs = parsed.map(normalizeRow).filter(d => d.Hundename);
+        localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(allDogs));
+        setStatus(`📂 ${allDogs.length} Hund(e) aus CSV geladen.`, "status-ok", true);
+        await geocodeMissingAndRender();
+      };
+      reader.readAsText(file, "UTF-8");
+      event.target.value = "";
+    }
+
+    function parseCsv(text) {
+      const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter(l => l.trim());
+      if (lines.length < 2) return [];
+      const sep = lines[0].includes(";") ? ";" : (lines[0].includes("\t") ? "\t" : ",");
+      const splitLine = (line) => {
+        const out = []; let cur = ""; let inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+            else inQ = !inQ;
+          } else if (ch === sep && !inQ) {
+            out.push(cur.trim()); cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      };
+      const headers = splitLine(lines[0]);
+      return lines.slice(1).map(l => {
+        const vals = splitLine(l);
+        const obj = {};
+        headers.forEach((h, i) => obj[h] = vals[i] || "");
+        return obj;
+      });
+    }
+
+    function exportCsv() {
+      const cols = [
+        "Haushalt_ID","Hundename","Zwinger_Zuchtstaette","Geschlecht","Kastriert",
+        "Vertraeglichkeit","Geburtsdatum","Alter","Halter_Vorname","Halter_Nachname",
+        "Ort_PLZ","Telefon_Optional","Instagram_Handle","Notiz","Lat","Lon"
+      ];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = [cols.join(";")].concat(
+        allDogs.map(d => {
+          const age = calcAge(parseGermanDate(d.Geburtsdatum));
+          return cols.map(c => c === "Alter" ? esc(age ?? "") : esc(d[c] ?? "")).join(";");
+        })
+      );
+      const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "weimaraner_gruppe_daten.csv";
+      a.click();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
