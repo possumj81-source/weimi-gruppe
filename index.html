@@ -297,6 +297,96 @@
       max-width: 300px;
     }
 
+    .sidebar-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-top-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .sidebar-close-btn {
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+    .sidebar-done-btn {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-top: 2px;
+    }
+
+    /* Overlay für aktive Filter unten links auf der Karte (nur wenn Sidebar zu & Filter aktiv) */
+    .active-filters-overlay {
+      position: absolute;
+      bottom: 38px;
+      left: 12px;
+      z-index: 800;
+      max-width: min(320px, calc(100vw - 75px));
+      background: rgba(24, 32, 40, 0.90);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .active-filters-overlay.visible {
+      display: flex;
+    }
+    .afo-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--accent);
+    }
+    .afo-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .afo-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .afo-link:hover {
+      color: #ffd180;
+      text-decoration: underline;
+    }
+    .afo-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .afo-chip {
+      background: var(--accent-soft);
+      border: 1px solid rgba(224, 159, 62, 0.4);
+      color: #ffd180;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
     @media (max-width: 768px) {
       .sidebar {
         position: absolute; top: 0; bottom: 0; left: 0;
@@ -332,6 +422,10 @@
   <div class="main-wrap">
     <!-- Sidebar (standardmäßig ausgeblendet über class="collapsed") -->
     <aside class="sidebar collapsed" id="sidebar">
+      <div class="sidebar-top-bar">
+        <span class="sidebar-top-title">Filter &amp; Umkreissuche</span>
+        <button class="btn sidebar-close-btn" onclick="closeSidebar()" title="Filter ausblenden">✕ Schließen</button>
+      </div>
 
       <!-- Umkreissuche -->
       <div class="section-card">
@@ -448,12 +542,15 @@
         </div>
       </div>
 
+      <button class="btn btn-primary sidebar-done-btn" onclick="closeSidebar()">🗺️ Ergebnisse auf Karte anzeigen</button>
+
     </aside>
 
     <!-- Main Content -->
     <main class="content-area">
       <div id="mapView">
         <button class="sidebar-toggle-fab" id="sidebarToggleBtn" onclick="toggleSidebar()">☰ Filter</button>
+        <div class="active-filters-overlay" id="activeFiltersOverlay"></div>
         <div id="map"></div>
       </div>
 
@@ -566,6 +663,13 @@
 
     function toggleSidebar() {
       document.getElementById("sidebar").classList.toggle("collapsed");
+      updateActiveFiltersOverlay();
+      setTimeout(() => map.invalidateSize(), 220);
+    }
+
+    function closeSidebar() {
+      document.getElementById("sidebar").classList.add("collapsed");
+      updateActiveFiltersOverlay();
       setTimeout(() => map.invalidateSize(), 220);
     }
 
@@ -988,18 +1092,66 @@
       clearRadiusSearch();
     }
 
+    function getActiveFilterItems() {
+      const items = [];
+      if (radiusCenter) {
+        items.push(`📍 ${getSelectedRadiusKm()} km um ${radiusCenter.label}`);
+      }
+      const q = document.getElementById("searchInput").value.trim();
+      if (q) items.push(`Suche: „${q}“`);
+      const gender = document.getElementById("filterGender").value;
+      if (gender) items.push(gender);
+      const neutered = document.getElementById("filterNeutered").value;
+      if (neutered) items.push(`Kastriert: ${neutered}`);
+      const compat = document.getElementById("filterCompat").value;
+      if (compat) items.push(`Verträglich: ${compat}`);
+      const ageMin = document.getElementById("filterAgeMin").value;
+      const ageMax = document.getElementById("filterAgeMax").value;
+      if (ageMin !== "" && ageMax !== "") {
+        items.push(`Alter: ${ageMin}–${ageMax} J.`);
+      } else if (ageMin !== "") {
+        items.push(`Alter: ab ${ageMin} J.`);
+      } else if (ageMax !== "") {
+        items.push(`Alter: bis ${ageMax} J.`);
+      }
+      const birthYear = document.getElementById("filterBirthYear").value;
+      if (birthYear) items.push(`Jahrgang: ${birthYear}`);
+      const stateFilter = document.getElementById("filterState").value;
+      if (stateFilter) items.push(stateFilter);
+      return items;
+    }
+
     function countActiveFilters() {
-      let c = 0;
-      if (document.getElementById("searchInput").value.trim()) c++;
-      if (document.getElementById("filterGender").value) c++;
-      if (document.getElementById("filterNeutered").value) c++;
-      if (document.getElementById("filterCompat").value) c++;
-      if (document.getElementById("filterAgeMin").value !== "") c++;
-      if (document.getElementById("filterAgeMax").value !== "") c++;
-      if (document.getElementById("filterBirthYear").value) c++;
-      if (document.getElementById("filterState").value) c++;
-      if (radiusCenter) c++;
-      return c;
+      return getActiveFilterItems().length;
+    }
+
+    function updateActiveFiltersOverlay() {
+      const overlay = document.getElementById("activeFiltersOverlay");
+      const sidebar = document.getElementById("sidebar");
+      if (!overlay || !sidebar) return;
+
+      const isCollapsed = sidebar.classList.contains("collapsed");
+      const items = getActiveFilterItems();
+
+      if (!isCollapsed || items.length === 0) {
+        overlay.classList.remove("visible");
+        overlay.innerHTML = "";
+        return;
+      }
+
+      const chipsHtml = items.map(txt => `<span class="afo-chip">${escapeHtml(txt)}</span>`).join("");
+      overlay.innerHTML = `
+        <div class="afo-header">
+          <span>Aktive Filter</span>
+          <div class="afo-actions">
+            <button class="afo-link" onclick="toggleSidebar()">Ändern</button>
+            <span style="color:var(--border);">·</span>
+            <button class="afo-link" onclick="resetFilters()">✕ Löschen</button>
+          </div>
+        </div>
+        <div class="afo-chips">${chipsHtml}</div>
+      `;
+      overlay.classList.add("visible");
     }
 
     function getFilteredDogs() {
@@ -1079,6 +1231,7 @@
         statusEl.textContent = `Aktiv: ${filtered.length} Hund(e) im Umkreis von ${km} km um ${radiusCenter.label}`;
       }
 
+      updateActiveFiltersOverlay();
       renderBirthdayBanner(allDogs);
       renderBirthdayTable(filtered);
       renderMapMarkers(households);
