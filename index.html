@@ -1343,10 +1343,21 @@
           lon += Math.sin(angle) * 0.0035;
         }
 
+        const hasMale = group.some(d => (d.Geschlecht || "").toLowerCase().includes("rüde"));
+        const hasFemale = group.some(d => (d.Geschlecht || "").toLowerCase().includes("hündin"));
+        let pinBg = "#e09f3e"; // Fallback, falls Geschlecht fehlt
+        if (hasMale && hasFemale) {
+          pinBg = "repeating-linear-gradient(135deg, #7dd3fc 0px, #7dd3fc 7px, #f9a8d4 7px, #f9a8d4 14px)";
+        } else if (hasMale) {
+          pinBg = "#7dd3fc";
+        } else if (hasFemale) {
+          pinBg = "#f9a8d4";
+        }
+
         const label = group.length > 1 ? `🐾 ${group.length}` : "🐾";
         const icon = L.divIcon({
           className: "",
-          html: `<div style="background:#e09f3e;color:#111;font-weight:700;font-size:12px;padding:4px 8px;border-radius:999px;border:2px solid #182028;box-shadow:0 2px 8px rgba(0,0,0,0.45);white-space:nowrap;">${label}</div>`,
+          html: `<div style="background:${pinBg};color:#111;font-weight:700;font-size:12px;padding:4px 8px;border-radius:999px;border:2px solid #182028;box-shadow:0 2px 8px rgba(0,0,0,0.45);white-space:nowrap;">${label}</div>`,
           iconSize: [40, 26],
           iconAnchor: [20, 13]
         });
