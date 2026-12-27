@@ -928,7 +928,6 @@
         Geburtsdatum: formatDateInput(get("Geburtsdatum")),
         Halter_Vorname: get("Halter_Vorname"),
         Ort_PLZ: ortPlz,
-        Telefon_Optional: get("Telefon_Optional"),
         Instagram_Handle: cleanInstagram(get("Instagram_Handle")),
         Notiz: get("Notiz"),
         Lat: get("Lat").replace(",", "."),
@@ -1392,9 +1391,6 @@
       const instagram = ref.Instagram_Handle
         ? `<div>📷 Instagram: <a href="https://instagram.com/${encodeURIComponent(ref.Instagram_Handle)}" target="_blank" rel="noopener">@${escapeHtml(ref.Instagram_Handle)}</a></div>`
         : "";
-      const tel = ref.Telefon_Optional
-        ? `<div>📞 <a href="tel:${escapeHtml(ref.Telefon_Optional)}">${escapeHtml(ref.Telefon_Optional)}</a></div>`
-        : "";
       const notiz = ref.Notiz
         ? `<div style="margin-top:4px;color:#9aa8b6;">💬 ${escapeHtml(ref.Notiz)}</div>`
         : "";
@@ -1407,7 +1403,7 @@
           </div>
           ${dogsHtml}
           <div class="popup-foot">
-            ${instagram}${tel}${notiz}
+            ${instagram}${notiz}
           </div>
         </div>
       `;
